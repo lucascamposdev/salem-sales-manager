@@ -14,7 +14,8 @@
     "test:e2e": "playwright test",
     "prepare:playwright-resources": "node scripts/prepare-playwright-resources.mjs",
     "generate:icon": "node scripts/generate-icon.mjs",
-    "dist:win": "npm run prepare:playwright-resources && electron-vite build && electron-builder --win"
+    "dist:win": "npm run prepare:playwright-resources && electron-vite build && electron-builder --win",
+    "release:win": "npm run prepare:playwright-resources && electron-vite build && electron-builder --win --publish always"
   },
   "build": {
     "appId": "com.salem.salesmanager",
@@ -39,7 +40,13 @@
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true
+      "createDesktopShortcut": true,
+      "artifactName": "Salem-Sales-Manager-Setup-${version}.${ext}"
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "lucascamposdev",
+      "repo": "salem-sales-manager"
     }
   },
   "dependencies": {
@@ -56,6 +63,7 @@
     "@tailwindcss/vite": "^4.3.5",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "electron-updater": "^6.8.11",
     "jssip": "^3.14.2",
     "motion": "^15.0.2",
     "playwright": "^1.65.2",

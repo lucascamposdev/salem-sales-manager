@@ -553,6 +553,10 @@ export function createCrmDataStore(databaseFilePath: string): CrmDataStore {
     return notesFullyCachedStmt.get(leadId, today) !== undefined;
   }
 
+  const FAST_REQUEUE_ATTEMPT_LIMIT = 10;
+  const REQUEUE_BACKOFF_STEP_MS = 5000;
+  const REQUEUE_BACKOFF_MAX_MS = 5 * 60 * 1000;
+
   const enqueueIntegrationJobStmt = db.prepare(
     "INSERT OR IGNORE INTO integration_jobs (lead_id, job_type, created_at) VALUES (?, ?, ?)",
   );
@@ -1202,11 +1206,21 @@ export function createCrmDataStore(databaseFilePath: string): CrmDataStore {
     },
 
     replaceLeadNotesCache(leadId, notes) {
-      db.prepare("DELETE FROM notes WHERE lead_id = ?").run(leadId);
+      const existingIds = db.prepare("SELECT id FROM notes WHERE lead_id = ?").all(leadId) as { id: string }[];
+      const fetchedIds = new Set(notes.map((note) => note.id));
+      const staleIds = existingIds.map((row) => row.id).filter((id) => !fetchedIds.has(id));
+      if (staleIds.length > 0) {
+        const placeholders = staleIds.map(() => "?").join(", ");
+        db.prepare(`DELETE FROM notes WHERE id IN (${placeholders})`).run(...staleIds);
+      }
       for (const note of notes) {
         db.prepare(
           `INSERT INTO notes (id, lead_id, title, content, created_by_name, created_at, updated_at)
-           VALUES (?, ?, ?, NULL, ?, ?, ?)`,
+           VALUES (?, ?, ?, NULL, ?, ?, ?)
+           ON CONFLICT(id) DO UPDATE SET
+             title = excluded.title,
+             created_by_name = excluded.created_by_name,
+             updated_at = excluded.updated_at`,
         ).run(note.id, leadId, note.title, note.createdByName, note.createdAt, note.updatedAt);
       }
       db.prepare(
@@ -1468,11 +1482,18 @@ export function createCrmDataStore(databaseFilePath: string): CrmDataStore {
     },
 
     requeueIntegrationJob(jobId) {
+      // Applies to every job type (FETCH_NOTES, SYNC_TAGS, UPDATE_LEAD_EXECUTION, ...): a failed job is
+      // never dequeued here. It is always sent back to the end of the queue (created_at set to now or
+      // later), past FAST_REQUEUE_ATTEMPT_LIMIT attempts with growing backoff, so unfinished work is
+      // retried indefinitely instead of being dropped incomplete.
       const row = db.prepare("SELECT attempts FROM integration_jobs WHERE id = ?").get(jobId) as
         | { attempts: number }
         | undefined;
       const nextAttempts = (row?.attempts ?? 0) + 1;
-      const backoffMs = nextAttempts > 10 ? Math.min(5000 * nextAttempts, 5 * 60 * 1000) : 0;
+      const backoffMs =
+        nextAttempts > FAST_REQUEUE_ATTEMPT_LIMIT
+          ? Math.min(REQUEUE_BACKOFF_STEP_MS * nextAttempts, REQUEUE_BACKOFF_MAX_MS)
+          : 0;
       const nextCreatedAt = new Date(Date.now() + backoffMs).toISOString();
       db.prepare("UPDATE integration_jobs SET created_at = ?, attempts = ? WHERE id = ?").run(
         nextCreatedAt,

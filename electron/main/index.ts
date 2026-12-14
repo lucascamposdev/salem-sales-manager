@@ -15,6 +15,7 @@ import { registerStageHandlers } from "../ipc/handlers/stage.handler";
 import { registerTagsHandlers } from "../ipc/handlers/tags.handler";
 import { registerWhatsappHandlers } from "../ipc/handlers/whatsapp.handler";
 import { registerWhatsappTemplatesHandlers } from "../ipc/handlers/whatsapp-templates.handler";
+import { startAutoUpdater } from "./auto-updater";
 import { clearCrmSession } from "./clear-crm-session";
 import { startIntegrationsRunner } from "./integrations-runner";
 import { runStartupChecks } from "./startup-checks";
@@ -46,6 +47,7 @@ function bootstrap(): void {
   createMainWindow();
   startIntegrationsRunner();
   runStartupChecks();
+  startAutoUpdater();
 
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) {

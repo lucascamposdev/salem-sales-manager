@@ -35,6 +35,10 @@ async function requestWithRetry(perform: () => Promise<APIResponse>, describeUrl
       if (!isRetryable(error) || attempt === MAX_ATTEMPTS) {
         throw error;
       }
+      console.error(
+        `[http-retry] tentativa ${attempt}/${MAX_ATTEMPTS} falhou em ${describeUrl}, tentando novamente:`,
+        error,
+      );
       await delay(RETRY_DELAY_MS);
     }
   }

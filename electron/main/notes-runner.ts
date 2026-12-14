@@ -94,6 +94,9 @@ export async function prefetchLeadNotesContent(
       );
 
       for (const note of fetched) {
+        if (store.getNoteDetail(note.id)) {
+          continue;
+        }
         onProgress?.(`Buscando conteúdo da Nota: ${note.title}`);
         const detail = await fetchNoteDetail(connection.context, note.id);
         store.upsertNoteDetail(leadId, toDetailRecord(detail));

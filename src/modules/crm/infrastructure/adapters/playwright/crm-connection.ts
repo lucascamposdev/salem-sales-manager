@@ -15,6 +15,9 @@ export type NotifyLoginRequired = () => void;
 
 export const CRM_LEADS_URL = "https://mktlab.app/crm/leads";
 
+const PAGE_GOTO_MAX_ATTEMPTS = 3;
+const PAGE_GOTO_RETRY_DELAY_MS = 1500;
+
 export interface CrmConnection {
   browser: Browser;
   context: BrowserContext;
@@ -33,9 +36,27 @@ function isCrmLeadsPage(url: string): boolean {
 }
 
 async function openLeadsPage(context: BrowserContext): Promise<Page> {
-  const page = await context.newPage();
-  await page.goto(CRM_LEADS_URL, { waitUntil: "domcontentloaded" });
-  return page;
+  let lastError: unknown;
+
+  for (let attempt = 1; attempt <= PAGE_GOTO_MAX_ATTEMPTS; attempt++) {
+    const page = await context.newPage();
+    try {
+      await page.goto(CRM_LEADS_URL, { waitUntil: "domcontentloaded" });
+      return page;
+    } catch (error) {
+      lastError = error;
+      await page.close().catch(() => {});
+      console.error(
+        `[crm-connection] page.goto falhou na tentativa ${attempt}/${PAGE_GOTO_MAX_ATTEMPTS}, tentando novamente:`,
+        error,
+      );
+      if (attempt < PAGE_GOTO_MAX_ATTEMPTS) {
+        await new Promise((resolve) => setTimeout(resolve, PAGE_GOTO_RETRY_DELAY_MS));
+      }
+    }
+  }
+
+  throw lastError;
 }
 
 async function waitForFreshAccessToken(context: BrowserContext, timeoutMs = 15000): Promise<void> {
