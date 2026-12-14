@@ -1,0 +1,156 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "@fontsource/jersey-10/index.css";
+@import "@fontsource/chakra-petch/index.css";
+/*
+ * Sem toggle de tema: a aplicação é sempre dark mode, então os tokens
+ * shadcn ficam direto no :root (valores padrão do tema dark do shadcn).
+ */
+:root {
+  --header-font: "Chakra Petch", sans-serif;
+  --pixel-font: "Jersey 10", sans-serif;
+  --default-font: "Chakra Petch", sans-serif;
+
+  --radius: 0.625rem;
+  --background: oklch(22.213% 0.00003 271.152);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(19.574% 0.00002 271.152);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.922 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.269 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.556 0 0);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  /* font-sans é o que o shadcn/Tailwind usam por padrão nos componentes. */
+  --font-sans: var(--default-font);
+  --font-header: var(--header-font);
+  --font-pixel: var(--pixel-font);
+
+  /*
+   * Abertura do modal de sincronização "como um pergaminho": cresce em
+   * altura a partir do centro (scaleY de 0 a 1, origin no centro), e o
+   * conteúdo de dentro só aparece (fade-in) depois que essa animação
+   * termina — daí o delay de 400ms igual à duração do unroll.
+   */
+  /*
+   * forwards é essencial aqui: sem ele, a animação "termina" e o
+   * elemento volta pro transform não-animado (nenhum, já que a classe
+   * de translate estática foi removida pra essa variante) — o modal
+   * "pula" de volta pro canto assim que o unroll acaba.
+   */
+  --animate-sync-unroll: sync-unroll 400ms ease-out forwards;
+  --animate-sync-content-fade: sync-content-fade 250ms ease-out 400ms both;
+
+  /*
+   * Legenda do gráfico de pizza: cada linha entra depois da pizza acabar
+   * de animar, uma de cada vez — o delay por item é dinâmico (depende de
+   * quantos stages existem), então fica como inline style; a classe só
+   * define a animação em si (duração/easing/fill), sem delay fixo.
+   */
+  --animate-legend-fade-in: legend-fade-in 350ms ease-out both;
+}
+
+@keyframes sync-unroll {
+  from {
+    scale: 1 0;
+  }
+  to {
+    scale: 1 1;
+  }
+}
+
+@keyframes sync-content-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes legend-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans;
+  }
+}
+
+/* Scrollbar global - Dark Mode */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #555 transparent;
+}
+
+/* Chromium / Electron */
+*::-webkit-scrollbar {
+  width: 2px;
+  height: 2px;
+}
+
+*::-webkit-scrollbar-track {
+  background: #000;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: #555;
+  border: 2px solid #000;
+  border-radius: 999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: #777;
+}
+
+*::-webkit-scrollbar-corner {
+  background: #000;
+}

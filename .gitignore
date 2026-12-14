@@ -1,0 +1,12 @@
+node_modules/
+out/
+dist/
+*.log
+.env
+.env.*
+!.env.example
+data/
+playwright-report/
+test-results/
+release/
+resources/ms-playwright/

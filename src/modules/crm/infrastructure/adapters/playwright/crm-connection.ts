@@ -1,0 +1,103 @@
+import {
+  chromium,
+  type Browser,
+  type BrowserContext,
+  type BrowserContextOptions,
+  type Page,
+} from "playwright";
+import type { CrmSessionStore } from "../../persistence/crm-session-store";
+import { dismissCenterModal } from "./dismiss-center-modal";
+import { waitForManualLoginConfirmation as waitForManualLoginConfirmationWinForms } from "./login-confirmation-window";
+
+export type LoginConfirmationWaiter = (checkSuccess: () => boolean) => Promise<void>;
+
+export type NotifyLoginRequired = () => void;
+
+export const CRM_LEADS_URL = "https://mktlab.app/crm/leads";
+
+export interface CrmConnection {
+  browser: Browser;
+  context: BrowserContext;
+  page: Page;
+  didLogin: boolean;
+}
+
+function isLoginRedirect(url: string): boolean {
+  return new URL(url).pathname.startsWith("/signin");
+}
+
+function isCrmLeadsPage(url: string): boolean {
+  const parsed = new URL(url);
+  const expected = new URL(CRM_LEADS_URL);
+  return parsed.origin === expected.origin && parsed.pathname.startsWith(expected.pathname);
+}
+
+async function openLeadsPage(context: BrowserContext): Promise<Page> {
+  const page = await context.newPage();
+  await page.goto(CRM_LEADS_URL, { waitUntil: "domcontentloaded" });
+  return page;
+}
+
+async function waitForFreshAccessToken(context: BrowserContext, timeoutMs = 15000): Promise<void> {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    const cookies = await context.cookies();
+    if (cookies.some((cookie) => cookie.name === "mktlab_accessToken")) {
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+}
+
+export async function ensureCrmConnection(
+  sessionStore: CrmSessionStore,
+  waitForManualLoginConfirmation: LoginConfirmationWaiter = waitForManualLoginConfirmationWinForms,
+  notifyLoginRequired: NotifyLoginRequired = () => {},
+): Promise<CrmConnection> {
+  const savedState = sessionStore.load();
+  const contextOptions: BrowserContextOptions = savedState
+    ? { storageState: JSON.parse(savedState) as NonNullable<BrowserContextOptions["storageState"]> }
+    : {};
+
+  let browser: Browser | null = null;
+
+  try {
+    browser = await chromium.launch({ headless: true });
+    let context = await browser.newContext(contextOptions);
+    let page = await openLeadsPage(context);
+    let didLogin = false;
+
+    if (isLoginRedirect(page.url())) {
+      didLogin = true;
+      notifyLoginRequired();
+      await context.close();
+      await browser.close();
+
+      browser = await chromium.launch({ headless: false });
+      context = await browser.newContext(contextOptions);
+      const headedPage = await openLeadsPage(context);
+
+      await waitForManualLoginConfirmation(() => isCrmLeadsPage(headedPage.url()));
+      await waitForFreshAccessToken(context);
+
+      const refreshedState = await context.storageState();
+      sessionStore.save(JSON.stringify(refreshedState));
+
+      await context.close();
+      await browser.close();
+
+      browser = await chromium.launch({ headless: true });
+      context = await browser.newContext({ storageState: refreshedState });
+      page = await openLeadsPage(context);
+    }
+
+    await dismissCenterModal(page);
+
+    return { browser, context, page, didLogin };
+  } catch (error) {
+    if (browser) {
+      await browser.close().catch(() => {});
+    }
+    throw error;
+  }
+}
