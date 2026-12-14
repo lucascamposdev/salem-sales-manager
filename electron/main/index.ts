@@ -1,4 +1,3 @@
-import { join } from "node:path";
 import { app, BrowserWindow } from "electron";
 import { registerAppHandlers } from "../ipc/handlers/app.handler";
 import { registerAuthHandlers } from "../ipc/handlers/auth.handler";
@@ -21,14 +20,7 @@ import { startIntegrationsRunner } from "./integrations-runner";
 import { runStartupChecks } from "./startup-checks";
 import { createMainWindow } from "./windows/main-window";
 
-function configurePlaywrightBrowsersPath(): void {
-  if (app.isPackaged) {
-    process.env.PLAYWRIGHT_BROWSERS_PATH = join(process.resourcesPath, "ms-playwright");
-  }
-}
-
 function bootstrap(): void {
-  configurePlaywrightBrowsersPath();
   registerAppHandlers();
   registerAuthHandlers();
   registerCallsHandlers();

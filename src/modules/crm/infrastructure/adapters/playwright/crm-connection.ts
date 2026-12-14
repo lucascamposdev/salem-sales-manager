@@ -1,3 +1,5 @@
+import { existsSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 import {
   chromium,
   type Browser,
@@ -8,6 +10,37 @@ import {
 import type { CrmSessionStore } from "../../persistence/crm-session-store";
 import { dismissCenterModal } from "./dismiss-center-modal";
 import { waitForManualLoginConfirmation as waitForManualLoginConfirmationWinForms } from "./login-confirmation-window";
+
+function resolveBundledExecutablePath(folderPrefix: string, relativeExecutablePath: string): string | undefined {
+  const resourcesPath = process.resourcesPath;
+  if (!resourcesPath) {
+    return undefined;
+  }
+
+  const browsersDir = join(resourcesPath, "ms-playwright");
+  if (!existsSync(browsersDir)) {
+    return undefined;
+  }
+
+  const folder = readdirSync(browsersDir).find((name) => name.startsWith(folderPrefix));
+  if (!folder) {
+    return undefined;
+  }
+
+  return join(browsersDir, folder, relativeExecutablePath);
+}
+
+function headlessExecutablePath(): string | undefined {
+  return resolveBundledExecutablePath("chromium_headless_shell-", join("chrome-headless-shell-win64", "chrome-headless-shell.exe"));
+}
+
+function headedExecutablePath(): string | undefined {
+  return resolveBundledExecutablePath("chromium-", join("chrome-win64", "chrome.exe"));
+}
+
+function launchOptions(headless: boolean, executablePath: string | undefined): Parameters<typeof chromium.launch>[0] {
+  return executablePath ? { headless, executablePath } : { headless };
+}
 
 export type LoginConfirmationWaiter = (checkSuccess: () => boolean) => Promise<void>;
 
@@ -83,7 +116,7 @@ export async function ensureCrmConnection(
   let browser: Browser | null = null;
 
   try {
-    browser = await chromium.launch({ headless: true });
+    browser = await chromium.launch(launchOptions(true, headlessExecutablePath()));
     let context = await browser.newContext(contextOptions);
     let page = await openLeadsPage(context);
     let didLogin = false;
@@ -94,7 +127,7 @@ export async function ensureCrmConnection(
       await context.close();
       await browser.close();
 
-      browser = await chromium.launch({ headless: false });
+      browser = await chromium.launch(launchOptions(false, headedExecutablePath()));
       context = await browser.newContext(contextOptions);
       const headedPage = await openLeadsPage(context);
 
@@ -107,7 +140,7 @@ export async function ensureCrmConnection(
       await context.close();
       await browser.close();
 
-      browser = await chromium.launch({ headless: true });
+      browser = await chromium.launch(launchOptions(true, headlessExecutablePath()));
       context = await browser.newContext({ storageState: refreshedState });
       page = await openLeadsPage(context);
     }
