@@ -16,6 +16,7 @@ export function FilterSettingsView(): React.JSX.Element {
   const [isSyncing, setIsSyncing] = useState(false)
   const [syncSummary, setSyncSummary] = useState<CrmSyncResponse | null>(null)
   const [resultDialogOpen, setResultDialogOpen] = useState(false)
+  const [appVersion, setAppVersion] = useState<string | null>(null)
 
   function loadFilters(): void {
     window.api.filters
@@ -32,6 +33,10 @@ export function FilterSettingsView(): React.JSX.Element {
 
   useEffect(() => {
     loadFilters()
+    window.api.app
+      .getVersion()
+      .then(({ version }) => setAppVersion(version))
+      .catch(() => setAppVersion(null))
   }, [])
 
   async function updateFilter(
@@ -118,6 +123,14 @@ export function FilterSettingsView(): React.JSX.Element {
           <FaSyncAlt />
           Sincronizar
         </Button>
+      </div>
+
+      <div className="flex flex-col gap-3">
+        <h2>Sobre</h2>
+        <hr />
+        <span className="text-sm text-muted-foreground">
+          Versão {appVersion ?? "..."}
+        </span>
       </div>
 
       <SyncOverlay show={isSyncing} />
