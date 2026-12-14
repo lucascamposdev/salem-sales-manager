@@ -24,11 +24,13 @@ import { PERIOD_ORDER } from "@/components/executions/period-meta"
 import {
   getPendingTagMutation,
   getResolvedTags,
+  takeFailedTagMutationError,
   trackTagMutation
 } from "@/lib/lead-tag-mutation-state"
 import {
   getPendingTemperatureMutation,
   getResolvedTemperatureTitle,
+  takeFailedTemperatureMutationError,
   trackTemperatureMutation
 } from "@/lib/lead-temperature-mutation-state"
 import { AddTagControl } from "@/components/home/add-tag-control"
@@ -168,6 +170,16 @@ export function LeadDetailDialog({
     )
     setStageTitle(getResolvedStageTitle(lead.id) ?? lead.stageTitle)
 
+    const tagError = takeFailedTagMutationError(lead.id)
+    if (tagError) {
+      toast.error(tagError)
+    }
+
+    const temperatureError = takeFailedTemperatureMutationError(lead.id)
+    if (temperatureError) {
+      toast.error(temperatureError)
+    }
+
     const stageError = takeFailedStageMutationError(lead.id)
     if (stageError) {
       toast.error(stageError)
@@ -179,11 +191,19 @@ export function LeadDetailDialog({
 
     if (pendingTag) {
       setSavingChanges(true)
-      void pendingTag.then(setTags).finally(() => setSavingChanges(false))
+      void pendingTag
+        .then(setTags)
+        .catch((error: unknown) => {
+          toast.error(error instanceof Error ? error.message : "Erro ao atualizar as tags do lead.")
+        })
+        .finally(() => setSavingChanges(false))
     } else if (pendingTemperature) {
       setSavingChanges(true)
       void pendingTemperature
         .then(setTemperatureTitle)
+        .catch((error: unknown) => {
+          toast.error(error instanceof Error ? error.message : "Erro ao atualizar a temperatura do lead.")
+        })
         .finally(() => setSavingChanges(false))
     } else if (pendingStage) {
       setSavingChanges(true)
@@ -213,7 +233,12 @@ export function LeadDetailDialog({
           tagId: tag.id
         })
     trackTagMutation(currentLead.id, promise)
-    void promise.then(setTags).finally(() => setSavingChanges(false))
+    void promise
+      .then(setTags)
+      .catch((error: unknown) => {
+        toast.error(error instanceof Error ? error.message : "Erro ao atualizar as tags do lead.")
+      })
+      .finally(() => setSavingChanges(false))
   }
 
   function handleSelectTemperature(
@@ -229,6 +254,9 @@ export function LeadDetailDialog({
     trackTemperatureMutation(currentLead.id, promise)
     void promise
       .then(setTemperatureTitle)
+      .catch((error: unknown) => {
+        toast.error(error instanceof Error ? error.message : "Erro ao atualizar a temperatura do lead.")
+      })
       .finally(() => setSavingChanges(false))
   }
 

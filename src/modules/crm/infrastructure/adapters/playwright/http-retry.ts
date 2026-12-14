@@ -9,7 +9,7 @@ export class HttpStatusError extends Error {
   }
 }
 
-function isRetryable(error: unknown): boolean {
+export function isRetryable(error: unknown): boolean {
   if (error instanceof HttpStatusError) {
     return error.status === 401 || error.status >= 500;
   }
@@ -67,6 +67,9 @@ export async function retryForever<T>(
     try {
       return await operation();
     } catch (error) {
+      if (!isRetryable(error)) {
+        throw error;
+      }
       attempt += 1;
       console.error(`[retryForever] tentativa ${attempt} falhou, tentando novamente:`, error);
       onRetry?.(attempt, error);
