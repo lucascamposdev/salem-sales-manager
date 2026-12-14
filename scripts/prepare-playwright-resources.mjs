@@ -33,7 +33,11 @@ const cacheDir = resolveCacheDir();
 const outputDir = join(projectRoot, "resources", "ms-playwright");
 mkdirSync(outputDir, { recursive: true });
 
-const folders = [`chromium-${revisionFor("chromium")}`, `ffmpeg-${revisionFor("ffmpeg")}`];
+const folders = [
+  `chromium-${revisionFor("chromium")}`,
+  `chromium_headless_shell-${revisionFor("chromium-headless-shell")}`,
+  `ffmpeg-${revisionFor("ffmpeg")}`,
+];
 
 for (const folder of folders) {
   const source = join(cacheDir, folder);
